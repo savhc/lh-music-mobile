@@ -1,0 +1,10 @@
+export const HOME_SCREEN = 'lhm.HomeScreen'
+export const PLAY_DETAIL_SCREEN = 'lhm.PlayDetailScreen'
+export const SONGLIST_DETAIL_SCREEN = 'lhm.SonglistDetailScreen'
+export const COMMENT_SCREEN = 'lhm.CommentScreen'
+export const VERSION_MODAL = 'lhm.VersionModal'
+export const PACT_MODAL = 'lhm.PactModal'
+export const SYNC_MODE_MODAL = 'lhm.SyncModeModal'
+// export const SETTING_SCREEN = 'lhm.SettingScreen'
+// export const TOAST_SCREEN = 'lhm.ToastScreen'
+

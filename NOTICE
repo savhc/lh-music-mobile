@@ -1,0 +1,45 @@
+LH Music Mobile
+Copyright 2026 savhc (modifications only)
+
+This product is a derivative work (fork) based on:
+
+    LX Music Mobile (lx-music-mobile)
+    https://github.com/lyswhut/lx-music-mobile
+    Copyright (c) lyswhut and the LX Music contributors
+    Licensed under the Apache License, Version 2.0
+
+Modification notice (required by Apache License 2.0, Section 4(b)):
+
+    This fork rebrands the upstream project from "LX" to "LH", points
+    repository / release / update-check links to this repository
+    (savhc/lh-music-mobile), removes upstream-specific distribution
+    channels, and contains further modifications by savhc.
+    All upstream copyright, patent, trademark and attribution notices
+    are retained.
+
+Affiliation:
+
+    This project is NOT affiliated with, endorsed by, sponsored by, or
+    authorized by lyswhut, the LX Music project, or any music platform.
+    All platform names and trademarks remain the property of their
+    respective owners and are used only for descriptive purposes.
+
+AI assistance:
+
+    Parts of this repository were produced with the assistance of AI
+    coding tools ("vibe coding") and may not have been fully reviewed
+    by a human. Use at your own risk.
+
+License of this distribution:
+
+    Licensed under the Apache License, Version 2.0
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+    implied. See the License for the specific language governing
+    permissions and limitations under the License.
+
+Copyright holder of the modifications may be contacted at:
+    3663376913@qq.com
