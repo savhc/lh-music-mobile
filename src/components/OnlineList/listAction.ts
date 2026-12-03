@@ -9,6 +9,8 @@ import { addDislikeInfo, hasDislike } from '@/core/dislikeList'
 import playerState from '@/store/player/state'
 import musicSdk from '@/utils/musicSdk'
 import { toOldMusicInfo } from '@/utils'
+import { downloadMusicToLocal, isMusicDownloading } from '@/core/music/downloader'
+import { type DownloadSelection } from '@/core/music/downloadInfo'
 import { clearMusicUrlByMusic } from '@/utils/data'
 
 export const handlePlay = (musicInfo: LH.Music.MusicInfoOnline) => {
@@ -60,6 +62,19 @@ export const handleDislikeMusic = async(musicInfo: LH.Music.MusicInfoOnline) => 
   toast(global.i18n.t('lists_dislike_music_add_tip'))
   if (hasDislike(playerState.playMusicInfo.musicInfo)) {
     void playNext(true)
+  }
+}
+
+export const handleDownload = async(musicInfo: LH.Music.MusicInfoOnline, selection: DownloadSelection) => {
+  if (isMusicDownloading(musicInfo)) {
+    toast(global.i18n.t('download_start', { name: musicInfo.name }))
+    return
+  }
+  try {
+    await downloadMusicToLocal(musicInfo, selection)
+  } catch (err) {
+    console.error(err)
+    toast(err instanceof Error && err.message ? err.message : global.i18n.t('download_failed'), 'long')
   }
 }
 

@@ -9,7 +9,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | **已接手**（2026-12-03） |
+| 状态 | **进行中**（2026-12-03：核心与 UI 已落地，待构建与真机验证） |
 | 接手人 | AI（Trae） |
 | 分支 | `main` |
 | 参考实现 | `Ref/lx-music-mobile-pride` |
@@ -33,6 +33,15 @@
 3. UI：下载页列表与操作、音质选择弹窗、设置页 Download 分组（保存路径、音质、文件名格式、嵌入封面/歌词及翻译/音译等）。
 4. 配置与类型：`download.*` 设置项、`types/download_list.d.ts`、三语 i18n 文案、菜单入口与事件。
 5. 适配：参考实现中的 `global.lx` 需改为 `global.lh`；类型命名空间 `LX.*` 需改为 `LH.*`。
+
+**实施进度（2026-12-03）**
+
+- 新增 `src/core/music/downloader.ts`、`downloadInfo.ts`、`src/utils/download.ts`、`src/components/MusicDownloadModal.tsx` 与设置页 `Download` 分组。
+- `src/utils/fs.ts` 增加下载目录、媒体库扫描、目标存在性判断与删除工具。
+- 下载页由占位替换为任务列表 + 本地文件列表，支持播放、删除记录/文件。
+- 在线列表与“我的列表”歌曲菜单加入下载入口；导航新增 `nav_download`。
+- `download.*` 设置、三语 i18n、`app_setting` 类型已补齐。
+- 待办：安装依赖后运行 lint；真机验证权限流程、标准/无损下载与元数据写入。
 
 **验收标准**
 
@@ -67,7 +76,7 @@
 | SDK 定位 | `ANDROID_HOME` 未设置，`android/local.properties` 缺失 | Gradle 目前找不到 SDK，需补 `local.properties` |
 | Gradle Wrapper | 8.8；本地仅有 `-bin` 发行版，wrapper 配置为 `-all` | 首次构建会额外下载约 130MB |
 | JS 依赖 | `node_modules` 未安装 | 构建前需安装依赖（网络 + 磁盘） |
-| 内存 | 总 7.84GB，当前可用 2.98GB；`gradle.properties` 为 `-Xmx4096m -XX:MaxMetaspaceSize=2048m` | 对小内存机器偏高，建议降至 `-Xmx2048m -XX:MaxMetaspaceSize=512m` 并限制 worker 数 |
+| 内存 | 总 7.84GB；原 `gradle.properties` 为 `-Xmx4096m -XX:MaxMetaspaceSize=2048m` | 已调整为 `-Xmx2048m -XX:MaxMetaspaceSize=512m`，`workers.max=2`、关闭并行与常驻 daemon |
 | 磁盘 | C: 可用 8.2GB，D: 可用 102.5GB | 充足；Gradle 缓存当前在 C 盘，如需遵循“缓存放项目目录”可设置 `GRADLE_USER_HOME`（会重新下载依赖） |
 
-**结论**：工具链本身可用，但尚未具备直接执行 `assembleRelease` 的条件（缺 `node_modules`、`local.properties`，Gradle 参数需按小内存调整）。本次仅完成检查，未执行完整构建。
+**结论**：工具链本身可用，但尚未具备直接执行 `assembleRelease` 的条件（缺 `node_modules`、`local.properties`）。Gradle 内存参数已按小内存机器下调，本次未执行完整构建。
