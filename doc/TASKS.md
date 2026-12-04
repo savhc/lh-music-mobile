@@ -69,14 +69,13 @@
 
 | 项 | 现状 | 结论 |
 | --- | --- | --- |
-| Node | v24.18.0，npm 11.16.0（`.nvmrc` 要求 v18） | 版本不匹配，建议切到 Node 18 LTS；当前机器未安装 nvm |
-| JDK | 默认 java 为 25.0.5；`D:\java\java17` 为 17.0.16 | Gradle 8.8 以 JDK 17 运行验证通过；`JAVA_HOME` 未设置，构建前需指向 JDK 17 |
-| Android SDK | `C:\Users\Lenovo\AppData\Local\Android\Sdk` | platforms 34/36/37、build-tools 34/35/36 齐全，满足 compileSdk 36 / buildTools 35.0.0 |
-| NDK | 26.1.10909125 缺失 | `newArchEnabled=false` 时纯 JS 打包可不依赖；若走原生构建需补装 |
-| SDK 定位 | `ANDROID_HOME` 未设置，`android/local.properties` 缺失 | Gradle 目前找不到 SDK，需补 `local.properties` |
-| Gradle Wrapper | 8.8；本地仅有 `-bin` 发行版，wrapper 配置为 `-all` | 首次构建会额外下载约 130MB |
-| JS 依赖 | `node_modules` 未安装 | 构建前需安装依赖（网络 + 磁盘） |
-| 内存 | 总 7.84GB；原 `gradle.properties` 为 `-Xmx4096m -XX:MaxMetaspaceSize=2048m` | 已调整为 `-Xmx2048m -XX:MaxMetaspaceSize=512m`，`workers.max=2`、关闭并行与常驻 daemon |
-| 磁盘 | C: 可用 8.2GB，D: 可用 102.5GB | 充足；Gradle 缓存当前在 C 盘，如需遵循“缓存放项目目录”可设置 `GRADLE_USER_HOME`（会重新下载依赖） |
+| Node | 系统 Node 24 的 npm 已损坏；项目改用便携版 Node 18.20.8（`D:\JavaCode\LH\.tools\node-v18.20.8-win-x64`） | 已验证可用于 npm 与 Gradle |
+| JDK | 构建使用 `D:\java\java17`（17.0.16） | Gradle 8.8 运行正常 |
+| Android SDK | `C:\Users\Lenovo\AppData\Local\Android\Sdk`，已补 `android/local.properties` | platforms 34/36/37、build-tools 35.0.0 可用 |
+| NDK / CMake | NDK 26.1.10909125、CMake 3.22.1 已手动安装（sdkmanager 12.0 过旧，不识别 XML v4） | quick-md5 / quick-base64 可正常编译 |
+| Gradle Wrapper | 8.8 `-all` 已下载到项目级 `D:\JavaCode\LH\.gradle` | 后续构建不再下载 |
+| JS 依赖 | `npm ci` 卡在最后一个 Git 依赖的嵌套安装；其余已装，`react-native-local-media-metadata` 从临时克隆手动补齐 | `node_modules/.bin` 未生成，lint 需用 `node node_modules/eslint/bin/eslint.js` |
+| 内存 | 总 7.84GB；已调整为 `-Xmx2048m -XX:MaxMetaspaceSize=512m`、`workers.max=2`、关闭并行与常驻 daemon，并强制 Kotlin 编译 in-process | 仍建议构建时关闭浏览器等大内存程序 |
+| 磁盘 | C: 剩余约 4GB（含一份重复的 `ndk/android-ndk-r26b` 可手动删除），D: 充足 | Gradle 缓存已放项目目录 |
 
-**结论**：工具链本身可用，但尚未具备直接执行 `assembleRelease` 的条件（缺 `node_modules`、`local.properties`）。Gradle 内存参数已按小内存机器下调，本次未执行完整构建。
+**构建结果（2026-12-04）**：`assembleDebug` 成功，耗时 41m35s，产物位于 `android/app/build/outputs/apk/debug/`（arm64-v8a / armeabi-v7a / x86 / x86_64 / universal，共 5 个 APK）。首次失败原因是缺 `keystore.properties`，已用仓库内 `debug.keystore` 生成本地配置（已被 gitignore）。
