@@ -22,7 +22,7 @@
 
     <!-- Shizuku api 的 aar 自己声明了 minSdk 24，本项目最低支持 21。
          低版本系统走不到 Shizuku 分支，这里强制放行合并，否则整个 App 的 minSdk 会被抬到 24 -->
-    <uses-sdk tools:overrideLibrary="rikka.shizuku.api" />
+    <uses-sdk tools:overrideLibrary="rikka.shizuku.api,rikka.shizuku.shared,rikka.shizuku.aidl" />
 
     <application
       android:name=".MainApplication"
