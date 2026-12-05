@@ -103,8 +103,8 @@ const defaultSetting: LH.AppSetting = {
   'audioEffect.limiterEnable': true,
 
   // 'theme.id': 'blue_plus',
-  'theme.id': 'green',
-  'theme.lightId': 'green',
+  'theme.id': 'red',
+  'theme.lightId': 'red',
   'theme.darkId': 'black',
   'theme.hideBgDark': false,
   'theme.dynamicBg': false,
