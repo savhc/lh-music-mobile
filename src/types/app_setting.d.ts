@@ -107,6 +107,11 @@ declare global {
       'theme.fontShadow': boolean
 
       /**
+       * OLED 纯黑省电背景
+       */
+      'theme.oledBlack': boolean
+
+      /**
        * 启动时自动播放歌曲
        */
       'player.startupAutoPlay': boolean

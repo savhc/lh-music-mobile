@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, TouchableOpacity, type ImageSourcePropType } from 'react-native'
 import { setTheme } from '@/core/theme'
 import { useI18n } from '@/lang'
@@ -12,6 +12,9 @@ import { createStyle } from '@/utils/tools'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { Icon } from '@/components/common/Icon'
 import ImageBackground from '@/components/common/ImageBackground'
+import { resolveThemeImagePath } from '@/theme/themes/runtime'
+import defaultSetting from '@/config/defaultSetting'
+import ThemeEditor, { type ThemeEditorType } from './ThemeEditor'
 
 const useActive = (id: string) => {
   const activeThemeId = useSettingValue('theme.id')
@@ -19,20 +22,21 @@ const useActive = (id: string) => {
   return isActive
 }
 
-const ThemeItem = ({ id, name, color, image, setTheme, showAll }: {
+const ThemeItem = ({ id, name, color, image, setTheme, showAll, onLongPress }: {
   id: string
   name: string
   color: string
   showAll: boolean
   image?: ImageSourcePropType
   setTheme: (id: string) => void
+  onLongPress?: () => void
 }) => {
   const theme = useTheme()
   const isActive = useActive(id)
 
   return (
     showAll || isActive ? (
-      <TouchableOpacity style={{ ...styles.item, width: scaleSizeH(ITEM_HEIGHT) }} activeOpacity={0.5} onPress={() => { setTheme(id) }}>
+      <TouchableOpacity style={{ ...styles.item, width: scaleSizeH(ITEM_HEIGHT) }} activeOpacity={0.5} onPress={() => { setTheme(id) }} onLongPress={onLongPress}>
         <View style={{ ...styles.colorContent, width: scaleSizeH(COLOR_ITEM_HEIGHT), borderColor: isActive ? color : 'transparent' }}>
           {
             image
@@ -76,47 +80,80 @@ const initInfo: ThemeInfo = { themes: [], userThemes: [], dataPath: '' }
 export default memo(() => {
   const [showAll, setShowAll] = useState(false)
   const t = useI18n()
+  const theme = useTheme()
   const [themeInfo, setThemeInfo] = useState(initInfo)
+  const activeThemeId = useSettingValue('theme.id')
+  const editorRef = useRef<ThemeEditorType>(null)
   const setThemeId = useCallback((id: string) => {
     requestAnimationFrame(() => {
       setTheme(id)
     })
   }, [])
 
-  useEffect(() => {
+  const refreshThemeList = useCallback(() => {
     void getAllThemes().then(setThemeInfo)
   }, [])
 
+  useEffect(() => {
+    refreshThemeList()
+  }, [refreshThemeList])
+
+  const handleSaved = useCallback((theme: LH.Theme) => {
+    refreshThemeList()
+    // 新建或刚编辑完的主题直接切过去，用户能立刻看到效果
+    requestAnimationFrame(() => {
+      setTheme(theme.id)
+    })
+  }, [refreshThemeList])
+
+  const handleRemoved = useCallback((id: string) => {
+    refreshThemeList()
+    // 删的不是当前在用的主题就不用切，否则界面会莫名跳色
+    if (activeThemeId != id) return
+    requestAnimationFrame(() => {
+      setTheme(defaultSetting['theme.id'])
+    })
+  }, [activeThemeId, refreshThemeList])
+
   return (
-    <SubTitle title={t('setting_basic_theme')}>
-      <View style={styles.list}>
-        {
-          themeInfo.themes.map(({ id, config }) => {
-            return <ThemeItem
-              key={id}
-              color={config.themeColors['c-theme']}
-              image={config.extInfo['bg-image'] ? BG_IMAGES[config.extInfo['bg-image']] : undefined}
-              showAll={showAll}
-              id={id}
-              name={t(`theme_${id}`)}
-              setTheme={setThemeId} />
-          })
-        }
-        {
-          themeInfo.userThemes.map(({ id, name, config }) => {
-            return <ThemeItem
-              key={id}
-              color={config.themeColors['c-theme']}
-              // image={undefined}
-              showAll={showAll}
-              id={id}
-              name={name}
-              setTheme={setThemeId} />
-          })
-        }
-        <MoreBtn showAll={showAll} setShowAll={setShowAll} />
-      </View>
-    </SubTitle>
+    <>
+      <SubTitle title={t('setting_basic_theme')}>
+        <View style={styles.list}>
+          {
+            themeInfo.themes.map(({ id, config }) => {
+              return <ThemeItem
+                key={id}
+                color={config.themeColors['c-theme']}
+                image={config.extInfo['bg-image'] ? BG_IMAGES[config.extInfo['bg-image']] : undefined}
+                showAll={showAll}
+                id={id}
+                name={t(`theme_${id}`)}
+                setTheme={setThemeId} />
+            })
+          }
+          {
+            themeInfo.userThemes.map(({ id, name, config }) => {
+              const bgImage = config.extInfo['bg-image']
+              return <ThemeItem
+                key={id}
+                color={config.themeColors['c-theme']}
+                image={bgImage ? { uri: resolveThemeImagePath(bgImage) } : undefined}
+                showAll
+                id={id}
+                name={name}
+                setTheme={setThemeId}
+                onLongPress={() => { editorRef.current?.show(themeInfo.userThemes.find(theme => theme.id == id)) }} />
+            })
+          }
+          <MoreBtn showAll={showAll} setShowAll={setShowAll} />
+        </View>
+        <TouchableOpacity style={styles.newBtn} activeOpacity={0.6} onPress={() => { editorRef.current?.show() }}>
+          <Icon name="add" size={14} color={theme['c-primary-font']} />
+          <Text size={12} color={theme['c-primary-font']}>{t('theme_editor_new_btn')}</Text>
+        </TouchableOpacity>
+      </SubTitle>
+      <ThemeEditor ref={editorRef} onSaved={handleSaved} onRemoved={handleRemoved} />
+    </>
   )
 })
 
@@ -158,5 +195,12 @@ const styles = createStyle({
     alignItems: 'center',
     // justifyContent: 'center',
     gap: 8,
+  },
+  newBtn: {
+    marginTop: 10,
+    marginLeft: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
 })
