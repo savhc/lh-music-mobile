@@ -218,7 +218,7 @@ globalThis.lh_setup = (key, id, name, description, version, author, homepage, ra
     // console.log(data)
     if (!events.request) return nativeCall(NATIVE_EVENTS_NAMES.response, { requestKey, status: false, errorMessage: 'Request event is not defined' })
     try {
-      events.request.call(globalThis.lh, { source: data.source, action: data.action, info: data.info }).then(response => {
+      events.request.call(globalThis.lx, { source: data.source, action: data.action, info: data.info }).then(response => {
         let result
         switch (data.action) {
           case 'musicUrl':
@@ -443,7 +443,7 @@ globalThis.lh_setup = (key, id, name, description, version, author, homepage, ra
     // }),
   }
 
-  globalThis.lh = {
+  globalThis.lx = {
     EVENT_NAMES,
     request(url, { method = 'get', timeout, headers, body, form, formData, binary }, callback) {
       let options = { headers, binary: binary === true }
@@ -532,7 +532,9 @@ globalThis.lh_setup = (key, id, name, description, version, author, homepage, ra
     Object.freeze(obj)
     for (const subObj of Object.values(obj)) freezeObject(subObj)
   }
-  freezeObject(globalThis.lh)
+  freezeObject(globalThis.lx)
+  // 项目内自定义脚本可能仍按 lh 取用，挂同一对象兼容
+  globalThis.lh = globalThis.lx
 
   const _toString = Function.prototype.toString
   // eslint-disable-next-line no-extend-native
