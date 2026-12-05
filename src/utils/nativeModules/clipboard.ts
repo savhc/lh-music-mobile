@@ -1,6 +1,12 @@
-import { NativeModules } from 'react-native'
+import { NativeModules, NativeEventEmitter, type EmitterSubscription, type NativeModule } from 'react-native'
 
-const LhClipboard = NativeModules.LhClipboard as { getTexts: () => Promise<string[]> } | undefined
+interface LhClipboardType {
+  getTexts: () => Promise<string[]>
+  startWatch: () => Promise<boolean>
+  stopWatch: () => Promise<boolean>
+}
+
+const LhClipboard = NativeModules.LhClipboard as LhClipboardType | undefined
 
 /**
  * 读取剪贴板全部文本条目
@@ -9,4 +15,24 @@ const LhClipboard = NativeModules.LhClipboard as { getTexts: () => Promise<strin
 export const getClipboardTexts = async(): Promise<string[]> => {
   if (!LhClipboard) return []
   return LhClipboard.getTexts()
+}
+
+/**
+ * 开始监听剪贴板变化
+ * 只有持有 READ_CLIPBOARD 后台读取能力（可由 Shizuku 放开）时，后台复制才能收到事件
+ */
+export const startClipboardWatch = async(): Promise<boolean> => {
+  if (!LhClipboard) return false
+  return LhClipboard.startWatch()
+}
+
+export const stopClipboardWatch = async() => {
+  if (!LhClipboard) return
+  await LhClipboard.stopWatch()
+}
+
+export const onClipboardChanged = (handler: (texts: string[]) => void): EmitterSubscription | null => {
+  if (!LhClipboard) return null
+  const emitter = new NativeEventEmitter(LhClipboard as unknown as NativeModule)
+  return emitter.addListener('lhClipboardChanged', handler as (...args: any[]) => void)
 }
