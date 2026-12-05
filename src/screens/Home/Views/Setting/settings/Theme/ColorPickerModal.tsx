@@ -37,10 +37,10 @@ export default forwardRef<ColorPickerType, {}>((props, ref) => {
       toast(t('theme_color_invalid_tip'), 'long')
       return
     }
-    const color = toCssColor(parsed)
-    setValue(color)
-    setText(color)
-    onChangeRef.current?.(color)
+    const picked = toCssColor(parsed)
+    setValue(picked)
+    setText(picked)
+    onChangeRef.current?.(picked)
     dialogRef.current?.setVisible(false)
   }
 
