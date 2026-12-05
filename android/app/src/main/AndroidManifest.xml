@@ -102,7 +102,7 @@
 
       <!-- Shizuku 通过该 provider 把 binder 交给本应用，authority 必须是 applicationId.shizuku -->
       <provider
-        android:name="rikka.shizuku.ShizukuProvider"
+        android:name="cn.toside.music.mobile.shizuku.LhShizukuProvider"
         android:authorities="${applicationId}.shizuku"
         android:enabled="true"
         android:exported="true"
