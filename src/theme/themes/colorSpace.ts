@@ -59,6 +59,18 @@ export const toHex = ({ r, g, b }: Rgba) => {
 
 export const toRgb = (color: Rgba) => `rgb(${Math.round(color.r)}, ${Math.round(color.g)}, ${Math.round(color.b)})`
 
+/** 带透明度的 CSS 颜色，自定义主题编辑器读写背景色时不能被压成不透明 */
+export const toCssColor = ({ r, g, b, a }: Rgba) => a >= 1
+  ? toHex({ r, g, b, a })
+  : `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${a.toFixed(2)})`
+
+/** 改透明度但保留色相，用于让背景图透出来 */
+export const withAlpha = (color: string, alpha: number) => {
+  const rgba = parseColor(color)
+  if (!rgba) return color
+  return `rgba(${Math.round(rgba.r)}, ${Math.round(rgba.g)}, ${Math.round(rgba.b)}, ${clamp(alpha, 0, 1).toFixed(2)})`
+}
+
 // 与旧主题色阶算法保持同一语义：p<0 向黑混合，p>0 向白混合
 export const shadeColor = (color: string, p: number) => {
   const rgba = parseColor(color)

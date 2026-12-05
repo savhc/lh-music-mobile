@@ -13,7 +13,7 @@ import { useI18n } from '@/lang'
 import { extname, selectFile } from '@/utils/fs'
 import { log } from '@/utils/log'
 import { MD3_SEEDS, buildSchemeFromSeed, type PaletteMode } from '@/theme/themes/palettes'
-import { parseColor, toHex } from '@/theme/themes/colorSpace'
+import { parseColor, toCssColor, withAlpha } from '@/theme/themes/colorSpace'
 import { createCustomTheme, resolveThemeImagePath, saveThemeImage, toThemeImageName } from '@/theme/themes/runtime'
 import { removeTheme, saveTheme } from '@/theme/themes'
 import ColorPickerModal, { type ColorPickerType } from './ColorPickerModal'
@@ -43,9 +43,10 @@ interface ThemeEditorProps {
 
 const DEFAULT_SEED = '#6750A4'
 
-const safeHex = (value: string) => {
+// 背景色可能是半透明，转成 #RRGGBB 会把 alpha 丢掉，导致背景图被完全遮住
+const safeColor = (value: string) => {
   const parsed = parseColor(value)
-  return parsed ? toHex(parsed) : value
+  return parsed ? toCssColor(parsed) : value
 }
 
 const createDefaultForm = (): FormState => ({
@@ -70,13 +71,13 @@ const formFromTheme = (theme: LH.Theme): FormState => {
     id: theme.id,
     name: theme.name,
     isDark: theme.isDark,
-    primary: safeHex(colors['c-primary']),
-    font: safeHex(colors['c-1000']),
-    appBackground: safeHex(resolve(ext['c-app-background'])),
-    mainBackground: safeHex(resolve(ext['c-main-background'])),
-    badgePrimary: safeHex(resolve(ext['c-badge-primary'])),
-    badgeSecondary: safeHex(resolve(ext['c-badge-secondary'])),
-    badgeTertiary: safeHex(resolve(ext['c-badge-tertiary'])),
+    primary: safeColor(colors['c-primary']),
+    font: safeColor(colors['c-1000']),
+    appBackground: safeColor(resolve(ext['c-app-background'])),
+    mainBackground: safeColor(resolve(ext['c-main-background'])),
+    badgePrimary: safeColor(resolve(ext['c-badge-primary'])),
+    badgeSecondary: safeColor(resolve(ext['c-badge-secondary'])),
+    badgeTertiary: safeColor(resolve(ext['c-badge-tertiary'])),
     bgImage,
   }
 }
@@ -138,7 +139,12 @@ export default forwardRef<ThemeEditorType, ThemeEditorProps>(({ onSaved, onRemov
     }).then(async file => {
       if (!file) return
       const fileName = await saveThemeImage(file.data, extname(file.name) || 'jpg')
-      updateField('bgImage', fileName)
+      setForm(prev => ({
+        ...prev,
+        bgImage: fileName,
+        // 背景色不透明白背景图就看不到，选图时顺手压到半透明
+        mainBackground: withAlpha(prev.mainBackground, Math.min(parseColor(prev.mainBackground)?.a ?? 1, 0.88)),
+      }))
     }).catch((error: any) => {
       log.warn('select theme image failed: ' + error.message)
       toast(t('theme_editor_pick_image_failed'), 'long')
@@ -148,6 +154,11 @@ export default forwardRef<ThemeEditorType, ThemeEditorProps>(({ onSaved, onRemov
   const previewUrl = resolveThemeImagePath(form.bgImage)
 
   const handleSave = async() => {
+    // 手填背景色时可能是不透明值，有背景图就兜底压透明，否则保存完依旧看不到图
+    const mainAlpha = parseColor(form.mainBackground)?.a ?? 1
+    const mainBackground = form.bgImage && mainAlpha > 0.92
+      ? withAlpha(form.mainBackground, 0.88)
+      : form.mainBackground
     const result = createCustomTheme({
       id: form.id || `custom_${Date.now()}`,
       name: form.name.trim() || t('theme_editor_default_name'),
@@ -155,7 +166,7 @@ export default forwardRef<ThemeEditorType, ThemeEditorProps>(({ onSaved, onRemov
       primary: form.primary,
       font: form.font,
       appBackground: form.appBackground,
-      mainBackground: form.mainBackground,
+      mainBackground,
       badgePrimary: form.badgePrimary,
       badgeSecondary: form.badgeSecondary,
       badgeTertiary: form.badgeTertiary,

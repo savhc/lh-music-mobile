@@ -148,7 +148,6 @@ export default memo(() => {
           <MoreBtn showAll={showAll} setShowAll={setShowAll} />
         </View>
         <TouchableOpacity style={styles.newBtn} activeOpacity={0.6} onPress={() => { editorRef.current?.show() }}>
-          <Icon name="add" size={14} color={theme['c-primary-font']} />
           <Text size={12} color={theme['c-primary-font']}>{t('theme_editor_new_btn')}</Text>
         </TouchableOpacity>
       </SubTitle>

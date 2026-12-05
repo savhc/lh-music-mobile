@@ -5,7 +5,8 @@ import settingState from '@/store/setting/state'
 import themeState from '@/store/theme/state'
 import { isUrl } from '@/utils'
 import { privateStorageDirectoryPath } from '@/utils/fs'
-import { createThemeColors } from './runtime'
+import { createThemeColors, resolveThemeImagePath, toThemeImageName } from './runtime'
+import { withAlpha } from './colorSpace'
 import { type ImageSourcePropType } from 'react-native'
 
 export const BG_IMAGES = {
@@ -47,22 +48,20 @@ type ColorsKey = keyof LH.Theme['config']['themeColors']
 type ExtInfoKey = keyof LH.Theme['config']['extInfo']
 const varColorRxp = /^var\((.+)\)$/
 export const buildActiveThemeColors = (theme: LH.Theme): LH.ActiveTheme => {
+  // 全部基于副本计算：直接改 theme.config.extInfo 会污染 userThemes 里的原始数据，
+  // 背景图路径每次应用都会被再拼一次目录，最终彻底加载不出来
+  const extInfo = { ...theme.config.extInfo }
+  const hideBgImage = theme.isDark && settingState.setting['theme.hideBgDark']
+
   let bgImg: ImageSourcePropType | undefined
   if (theme.isCustom) {
-    if (theme.config.extInfo['bg-image']) {
-      theme.config.extInfo['bg-image'] =
-        isUrl(theme.config.extInfo['bg-image'])
-          ? theme.config.extInfo['bg-image']
-          : `${privateStorageDirectoryPath}/theme_images/${theme.config.extInfo['bg-image']}`
+    const raw = extInfo['bg-image']
+    if (raw && !hideBgImage) {
+      bgImg = isUrl(raw) ? { uri: raw } : { uri: resolveThemeImagePath(toThemeImageName(raw)) }
     }
-  } else {
-    const extInfo = (theme as LocalTheme).config.extInfo
-    if (extInfo['bg-image']) {
-      if (!theme.isDark || !settingState.setting['theme.hideBgDark']) bgImg = BG_IMAGES[extInfo['bg-image']]
-    }
+  } else if (extInfo['bg-image'] && !hideBgImage) {
+    bgImg = BG_IMAGES[extInfo['bg-image'] as keyof typeof BG_IMAGES]
   }
-
-  theme.config.extInfo = { ...theme.config.extInfo }
 
   const isOled = settingState.setting['theme.oledBlack']
   // OLED 下按暗色方向重算色阶：浅色主题的亮卡片压在纯黑底上会刺眼，也谈不上省电
@@ -74,9 +73,9 @@ export const buildActiveThemeColors = (theme: LH.Theme): LH.ActiveTheme => {
     )
     : theme.config.themeColors
 
-  for (const [k, v] of Object.entries(theme.config.extInfo) as Array<[ExtInfoKey, LH.Theme['config']['extInfo'][ExtInfoKey]]>) {
-    if (!v.startsWith('var(')) continue
-    theme.config.extInfo[k] = themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
+  for (const [k, v] of Object.entries(extInfo) as Array<[ExtInfoKey, LH.Theme['config']['extInfo'][ExtInfoKey]]>) {
+    if (typeof v != 'string' || !v.startsWith('var(')) continue
+    extInfo[k] = themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
   }
 
   const active = {
@@ -84,7 +83,7 @@ export const buildActiveThemeColors = (theme: LH.Theme): LH.ActiveTheme => {
     name: theme.name,
     isDark: theme.isDark,
     ...themeColors,
-    ...theme.config.extInfo,
+    ...extInfo,
     'c-font': themeColors['c-850'],
     'c-font-label': themeColors['c-450'],
     'c-primary-font': themeColors['c-primary'],
@@ -105,6 +104,11 @@ export const buildActiveThemeColors = (theme: LH.Theme): LH.ActiveTheme => {
     'c-border-background': themeColors['c-primary-light-100-alpha-700'],
     'bg-image': bgImg,
   } as unknown as LH.ActiveTheme
+
+  if (bgImg) {
+    // 主界面背景色不透明会把底下的背景图整个盖住，这里兜底压到半透明
+    active['c-main-background'] = withAlpha(active['c-main-background'], 0.88)
+  }
 
   if (isOled) {
     // 黑像素不发光，背景真正压到 #000 才省电；顺带去掉背景图，否则黑底被图遮住

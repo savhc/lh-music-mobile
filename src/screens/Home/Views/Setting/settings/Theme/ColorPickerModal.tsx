@@ -9,7 +9,7 @@ import { createStyle, toast } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { MD3_SEEDS, buildSwatches } from '@/theme/themes/palettes'
-import { parseColor, toHex } from '@/theme/themes/colorSpace'
+import { parseColor, toCssColor } from '@/theme/themes/colorSpace'
 
 export interface ColorPickerType {
   show: (title: string, value: string, onChange: (color: string) => void) => void
@@ -37,20 +37,20 @@ export default forwardRef<ColorPickerType, {}>((props, ref) => {
       toast(t('theme_color_invalid_tip'), 'long')
       return
     }
-    const hex = toHex(parsed)
-    setValue(hex)
-    setText(hex)
-    onChangeRef.current?.(hex)
+    const color = toCssColor(parsed)
+    setValue(color)
+    setText(color)
+    onChangeRef.current?.(color)
     dialogRef.current?.setVisible(false)
   }
 
   useImperativeHandle(ref, () => ({
     show(title, value, onChange) {
       onChangeRef.current = onChange
-      const hex = toHex(parseColor(value) ?? { r: 255, g: 255, b: 255, a: 1 })
+      const color = toCssColor(parseColor(value) ?? { r: 255, g: 255, b: 255, a: 1 })
       setTitle(title)
-      setValue(hex)
-      setText(hex)
+      setValue(color)
+      setText(color)
       if (visible) dialogRef.current?.setVisible(true)
       else {
         setVisible(true)
