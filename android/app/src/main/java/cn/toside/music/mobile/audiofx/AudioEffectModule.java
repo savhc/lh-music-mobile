@@ -17,7 +17,6 @@ public class AudioEffectModule extends ReactContextBaseJavaModule {
 
   private final ReactApplicationContext reactContext;
   private final AudioEffectEngine engine;
-  private int listenerCount = 0;
 
   AudioEffectModule(ReactApplicationContext reactContext) {
     super(reactContext);
@@ -31,15 +30,13 @@ public class AudioEffectModule extends ReactContextBaseJavaModule {
     return "AudioEffectModule";
   }
 
+  // Android 上 NativeEventEmitter 不会回调这两个方法，保留只是为了不触发 RN 的兼容警告
   @ReactMethod
   public void addListener(String eventName) {
-    listenerCount += 1;
   }
 
   @ReactMethod
   public void removeListeners(Integer count) {
-    listenerCount -= count;
-    if (listenerCount < 0) listenerCount = 0;
   }
 
   @ReactMethod
@@ -50,15 +47,30 @@ public class AudioEffectModule extends ReactContextBaseJavaModule {
     result.putBoolean("bassBoost", true);
     result.putBoolean("virtualizer", true);
     result.putBoolean("loudnessEnhancer", true);
+    result.putBoolean("reverb", Build.VERSION.SDK_INT >= Build.VERSION_CODES.GINGERBREAD);
     result.putInt("androidSdk", Build.VERSION.SDK_INT);
     promise.resolve(result);
   }
 
   @ReactMethod
+  public void getStatus(Promise promise) {
+    promise.resolve(statusToMap(engine.getStatus()));
+  }
+
+  /**
+   * 配置在工作线程串行应用，应用到哪一步就把哪一步的状态回给 JS，
+   * 否则界面拿到的永远是上一次的旧状态。
+   */
+  @ReactMethod
   public void setConfig(ReadableMap map, Promise promise) {
     try {
-      engine.setConfig(parseConfig(map));
-      promise.resolve(statusToMap(engine.getStatus()));
+      AudioEffectEngine.Config config = parseConfig(map);
+      engine.setConfig(config, () -> {
+        try {
+          promise.resolve(statusToMap(engine.getStatus()));
+        } catch (Throwable ignored) {
+        }
+      });
     } catch (Throwable e) {
       promise.reject("audio_effect_set_config_failed", e);
     }
@@ -71,7 +83,7 @@ public class AudioEffectModule extends ReactContextBaseJavaModule {
   }
 
   private void emitStatus(AudioEffectEngine.Status status) {
-    if (listenerCount <= 0) return;
+    if (!reactContext.hasActiveReactInstance()) return;
     reactContext
       .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
       .emit(EVENT_NAME, statusToMap(status));
@@ -97,6 +109,8 @@ public class AudioEffectModule extends ReactContextBaseJavaModule {
     if (map.hasKey("loudnessEnabled")) config.loudnessEnabled = map.getBoolean("loudnessEnabled");
     if (map.hasKey("loudnessGainMb")) config.loudnessGainMb = map.getInt("loudnessGainMb");
     if (map.hasKey("limiterEnabled")) config.limiterEnabled = map.getBoolean("limiterEnabled");
+    if (map.hasKey("reverbEnabled")) config.reverbEnabled = map.getBoolean("reverbEnabled");
+    if (map.hasKey("reverbPreset")) config.reverbPreset = map.getInt("reverbPreset");
     return config;
   }
 
@@ -108,11 +122,15 @@ public class AudioEffectModule extends ReactContextBaseJavaModule {
     result.putInt("bandCount", status.bandCount);
     if (status.error == null) result.putNull("error");
     else result.putString("error", status.error);
+    if (status.warning == null) result.putNull("warning");
+    else result.putString("warning", status.warning);
+    result.putBoolean("controlLost", status.controlLost);
     result.putBoolean("dynamicsSupported", status.dynamicsSupported);
     result.putBoolean("equalizerSupported", status.equalizerSupported);
     result.putBoolean("bassSupported", status.bassSupported);
     result.putBoolean("virtualizerSupported", status.virtualizerSupported);
     result.putBoolean("loudnessSupported", status.loudnessSupported);
+    result.putBoolean("reverbSupported", status.reverbSupported);
     return result;
   }
 }

@@ -5,12 +5,15 @@ import { useSettingValue } from '@/store/setting/hook'
 
 import Section from '../../components/Section'
 import IsEnable from './IsEnable'
+import StatusHint from './StatusHint'
+import ResponseCurve from './ResponseCurve'
 import Preset from './Preset'
 import Equalizer from './Equalizer'
 import Preamp from './Preamp'
 import Enhancements from './Enhancements'
+import Reverb from './Reverb'
 import Limiter from './Limiter'
-import StatusHint from './StatusHint'
+import AutoEqImport from './AutoEqImport'
 import Reset from './Reset'
 
 export default memo(() => {
@@ -24,11 +27,14 @@ export default memo(() => {
         ? (
             <>
               <StatusHint />
+              <ResponseCurve />
               <Preset />
               <Equalizer />
               <Preamp />
               <Enhancements />
+              <Reverb />
               <Limiter />
+              <AutoEqImport />
               <Reset />
             </>
           )

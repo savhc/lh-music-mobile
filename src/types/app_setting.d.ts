@@ -425,6 +425,18 @@ declare global {
        * 音效-限幅器
        */
       'audioEffect.limiterEnable': boolean
+
+      /**
+       * 音效-混响
+       */
+      'audioEffect.reverbEnable': boolean
+      /** 0 关闭，1 小房间 … 6 板式混响 */
+      'audioEffect.reverbPreset': number
+
+      /**
+       * 音效-导入 AutoEq 曲线后自动压低前级，避免削波
+       */
+      'audioEffect.autoPreamp': boolean
     }
   }
 }

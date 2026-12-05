@@ -67,7 +67,6 @@ export default memo(() => {
         check={eqEnable}
         label={t('setting_audio_effect_equalizer_enable')}
         onChange={value => { updateSetting({ 'audioEffect.eqEnable': value }) }}
-        need
       />
       {eqEnable
         ? AUDIO_EFFECT_BANDS.map((band, index) => <BandRow key={band.label} index={index} />)

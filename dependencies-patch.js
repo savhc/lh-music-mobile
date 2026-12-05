@@ -117,15 +117,33 @@ import androidx.media3.common.TrackSelectionParameters;`,
 ]
 
 ;(async() => {
+  let failed = 0
   for (const [filePath, fromStr, toStr] of patchs) {
-    console.log(`Patching ${filePath.replace(rootPath, '')}`)
+    const relative = filePath.replace(rootPath, '')
+    console.log(`Patching ${relative}`)
     try {
       const file = (await fs.promises.readFile(filePath)).toString()
+      // 重复安装时不要插两遍，否则 AnonymousClass 会重复声明
+      if (file.includes(toStr)) {
+        console.log('  已打过补丁，跳过')
+        continue
+      }
+      if (!file.includes(fromStr)) {
+        // 锚点对不上说明依赖版本变了，音效引擎会因找不到 AudioSessionBus 而编译失败
+        console.error('  找不到补丁锚点，补丁未生效')
+        failed += 1
+        continue
+      }
       await fs.promises.writeFile(filePath, file.replace(fromStr, toStr))
     } catch (err) {
-      console.error(`Patch ${filePath.replace(rootPath, '')} failed: ${err.message}`)
+      console.error(`  Patch ${relative} failed: ${err.message}`)
+      failed += 1
     }
+  }
+
+  if (failed > 0) {
+    console.error(`\n有 ${failed} 个补丁未生效，音效功能会缺失，中止安装。`)
+    process.exit(1)
   }
   console.log('\nDependencies patch finished.\n')
 })()
-

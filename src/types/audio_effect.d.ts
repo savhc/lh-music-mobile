@@ -21,6 +21,9 @@ declare global {
         /** 毫贝（mB），100 mB = 1 dB */
         loudnessGainMb: number
         limiterEnabled: boolean
+        reverbEnabled: boolean
+        /** 0 关闭，1 小房间 … 6 板式混响 */
+        reverbPreset: number
       }
 
       type EqMode = 'dynamics' | 'equalizer' | 'none'
@@ -29,13 +32,18 @@ declare global {
         sessionId: number
         attached: boolean
         eqMode: EqMode
+        /** 底层实际生效的频段数，不等于界面上的 10 段 */
         bandCount: number
         error: string | null
+        /** 降级或限额之类的提示，不算失败 */
+        warning: string | null
+        controlLost: boolean
         dynamicsSupported: boolean
         equalizerSupported: boolean
         bassSupported: boolean
         virtualizerSupported: boolean
         loudnessSupported: boolean
+        reverbSupported: boolean
       }
 
       interface Capabilities {
@@ -44,6 +52,7 @@ declare global {
         bassBoost: boolean
         virtualizer: boolean
         loudnessEnhancer: boolean
+        reverb: boolean
         androidSdk: number
       }
 

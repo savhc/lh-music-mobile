@@ -26,6 +26,12 @@ export default memo(() => {
   return (
     <View style={styles.content}>
       <Text color={theme['c-500']} size={12}>{message}</Text>
+      {status?.warning
+        ? <Text style={styles.tip} color={theme['c-500']} size={12}>{t('setting_audio_effect_status_warning', { warning: status.warning })}</Text>
+        : null}
+      {status?.controlLost
+        ? <Text style={styles.tip} color={theme['c-500']} size={12}>{t('setting_audio_effect_status_control_lost')}</Text>
+        : null}
       {capabilities && !capabilities.dynamics
         ? <Text style={styles.tip} color={theme['c-500']} size={12}>{t('setting_audio_effect_dynamics_unsupported')}</Text>
         : null}

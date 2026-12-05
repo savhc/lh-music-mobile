@@ -101,6 +101,10 @@ const defaultSetting: LH.AppSetting = {
   'audioEffect.loudnessEnable': false,
   'audioEffect.loudnessGain': 300,
   'audioEffect.limiterEnable': true,
+  'audioEffect.reverbEnable': false,
+  'audioEffect.reverbPreset': 0,
+  // 拉高某段增益后不自动压前级会削波，默认开着更安全
+  'audioEffect.autoPreamp': true,
 
   // 'theme.id': 'blue_plus',
   'theme.id': 'red',

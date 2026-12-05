@@ -29,6 +29,9 @@ const resetSetting: Partial<LH.AppSetting> = {
   'audioEffect.loudnessEnable': defaultSetting['audioEffect.loudnessEnable'],
   'audioEffect.loudnessGain': defaultSetting['audioEffect.loudnessGain'],
   'audioEffect.limiterEnable': defaultSetting['audioEffect.limiterEnable'],
+  'audioEffect.reverbEnable': defaultSetting['audioEffect.reverbEnable'],
+  'audioEffect.reverbPreset': defaultSetting['audioEffect.reverbPreset'],
+  'audioEffect.autoPreamp': defaultSetting['audioEffect.autoPreamp'],
 }
 
 export default memo(() => {

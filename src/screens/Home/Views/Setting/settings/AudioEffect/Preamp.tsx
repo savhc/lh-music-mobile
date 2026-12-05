@@ -1,6 +1,7 @@
 import { memo, useCallback, useState } from 'react'
 import { View } from 'react-native'
 
+import CheckBox from '@/components/common/CheckBox'
 import Text from '@/components/common/Text'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
@@ -15,6 +16,7 @@ export default memo(() => {
   const t = useI18n()
   const theme = useTheme()
   const preamp = useSettingValue('audioEffect.preamp')
+  const autoPreamp = useSettingValue('audioEffect.autoPreamp')
   const [displayValue, setDisplayValue] = useState(preamp)
   const [isSliding, setSliding] = useState(false)
 
@@ -34,6 +36,13 @@ export default memo(() => {
 
   return (
     <SubTitle title={t('setting_audio_effect_preamp')}>
+      <View style={styles.checkbox}>
+        <CheckBox
+          check={autoPreamp}
+          label={t('setting_audio_effect_auto_preamp')}
+          onChange={value => { updateSetting({ 'audioEffect.autoPreamp': value }) }}
+        />
+      </View>
       <View style={styles.row}>
         <Slider
           minimumValue={-12}
@@ -51,6 +60,9 @@ export default memo(() => {
 })
 
 const styles = createStyle({
+  checkbox: {
+    paddingLeft: 25,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

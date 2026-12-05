@@ -70,7 +70,6 @@ export default memo(() => {
           check={bassEnable}
           label={t('setting_audio_effect_bass_enable')}
           onChange={value => { updateSetting({ 'audioEffect.bassEnable': value }) }}
-          need
         />
         {bassEnable
           ? (
@@ -91,7 +90,6 @@ export default memo(() => {
           check={virtualizerEnable}
           label={t('setting_audio_effect_virtualizer_enable')}
           onChange={value => { updateSetting({ 'audioEffect.virtualizerEnable': value }) }}
-          need
         />
         {virtualizerEnable
           ? (
@@ -112,7 +110,6 @@ export default memo(() => {
           check={loudnessEnable}
           label={t('setting_audio_effect_loudness_enable')}
           onChange={value => { updateSetting({ 'audioEffect.loudnessEnable': value }) }}
-          need
         />
         {loudnessEnable
           ? (
