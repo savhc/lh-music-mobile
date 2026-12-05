@@ -31,10 +31,11 @@ const BandRow = ({ index }: { index: number }) => {
   const handleSlidingComplete = useCallback((next: number) => {
     setSliding(false)
     if (next === value) return
-    updateSetting({
+    const update: Partial<LH.AppSetting> = {
       [key]: next,
       'audioEffect.preset': 'custom',
-    } as Partial<LH.AppSetting>)
+    }
+    updateSetting(update)
   }, [key, value])
 
   const text = `${isSliding ? displayValue : value} dB`
