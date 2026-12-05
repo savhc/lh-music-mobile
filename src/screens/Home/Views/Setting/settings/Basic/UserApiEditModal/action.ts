@@ -24,14 +24,22 @@ export const handleImportLocalFile = (path: string) => {
   })
 }
 
-// 链接常被中文标点、引号或括号包裹，先按这些边界切开再取 http(s) 前缀
-const scriptUrlRe = /https?:\/\/[^\s"'<>`，。；！、）】」》]+/g
+// 按每个 http(s) 出现的位置切段，换行、中文标点、甚至两条链接直接粘连都能切开
+const urlSegmentRe = /(?=https?:\/\/)/i
+const urlBodyRe = /^https?:\/\/[^\s"'<>`，。；、！？）】」》]+/i
 // 链接末尾可能粘着英文标点，去掉避免请求 404
 const trailingPunctuationRe = /[.,;:!?)\]}>'"]+$/
 
 export const extractScriptUrls = (text: string) => {
-  const urls = text.match(scriptUrlRe) ?? []
-  return [...new Set(urls.map(url => url.replace(trailingPunctuationRe, '')))]
+  const urls: string[] = []
+  for (const segment of text.split(urlSegmentRe)) {
+    const match = urlBodyRe.exec(segment.trim())
+    if (!match) continue
+    const url = match[0].replace(trailingPunctuationRe, '')
+    // 过滤只有协议头的残片
+    if (url.length > 8) urls.push(url)
+  }
+  return [...new Set(urls)]
 }
 
 const fetchScript = async(url: string) => {

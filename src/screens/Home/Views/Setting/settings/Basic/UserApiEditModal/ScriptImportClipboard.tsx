@@ -10,6 +10,12 @@ import { extractScriptUrls, handleImportScripts } from './action'
 // 与 user_api_max_tip 保持一致
 const MAX_SOURCE_COUNT = 20
 
+// 链接太长会撑破弹窗，只留尾部用于辨认
+const shortUrl = (url: string) => {
+  const text = url.replace(/^https?:\/\//i, '')
+  return text.length > 40 ? '…' + text.slice(-40) : text
+}
+
 export interface ScriptImportClipboardType {
   import: () => void
 }
@@ -78,6 +84,12 @@ export default forwardRef<ScriptImportClipboardType, {}>((props, ref) => {
         >
           <View style={styles.content}>
             <Text>{ t('user_api_clipboard_confirm_tip', { count: urls.length }) }</Text>
+            <View style={styles.urlList}>
+              {urls.slice(0, 5).map(url => (
+                <Text key={url} size={11} style={styles.urlItem} numberOfLines={1} ellipsizeMode="middle">{shortUrl(url)}</Text>
+              ))}
+              {urls.length > 5 ? <Text size={11} style={styles.urlItem}>…</Text> : null}
+            </View>
             { foundCount > urls.length
               ? <Text size={12} style={styles.limitTip}>{ t('user_api_clipboard_limit_tip', { count: urls.length }) }</Text>
               : null }
@@ -96,5 +108,13 @@ const styles = createStyle({
   },
   limitTip: {
     marginTop: 8,
+  },
+  urlList: {
+    marginTop: 8,
+    flexDirection: 'column',
+    gap: 3,
+  },
+  urlItem: {
+    opacity: 0.7,
   },
 })

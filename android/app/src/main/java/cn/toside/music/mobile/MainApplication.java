@@ -11,6 +11,7 @@ import java.util.List;
 
 import cn.toside.music.mobile.audiofx.AudioEffectPackage;
 import cn.toside.music.mobile.cache.CachePackage;
+import cn.toside.music.mobile.clipboard.LhClipboardPackage;
 import cn.toside.music.mobile.crypto.CryptoPackage;
 import cn.toside.music.mobile.lyric.LyricPackage;
 import cn.toside.music.mobile.userApi.UserApiPackage;
@@ -37,6 +38,7 @@ public class MainApplication extends NavigationApplication {
           packages.add(new CryptoPackage());
           packages.add(new UserApiPackage());
           packages.add(new AudioEffectPackage());
+          packages.add(new LhClipboardPackage());
           return packages;
         }
 

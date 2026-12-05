@@ -4,6 +4,7 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import { storageDataPrefix } from '@/config/constant'
 import { gzipFile, readFile, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
 import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
+import { getClipboardTexts } from '@/utils/nativeModules/clipboard'
 import musicSdk from '@/utils/musicSdk'
 import { getData, removeData, saveData } from '@/plugins/storage'
 import BackgroundTimer from 'react-native-background-timer'
@@ -240,7 +241,12 @@ export const clipboardWriteText = (str: string) => {
   Clipboard.setString(str)
 }
 
-export const clipboardReadText = async() => Clipboard.getString()
+export const clipboardReadText = async() => {
+  // 一条 ClipData 可能挂多个 item，第三方库只返回第 0 条，先读全量再拼成一段文本
+  const texts = await getClipboardTexts().catch(() => [] as string[])
+  if (texts.length) return texts.join('\n')
+  return await Clipboard.getString() ?? ''
+}
 
 
 export const checkNotificationPermission = async() => {
