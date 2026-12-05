@@ -235,7 +235,8 @@ const handlePlay = async() => {
       playRate: settingState.setting['player.playbackRate'],
       cacheSize: settingState.setting['player.cacheSize'] ? parseInt(settingState.setting['player.cacheSize']) : 0,
       isHandleAudioFocus: settingState.setting['player.isHandleAudioFocus'],
-      isEnableAudioOffload: settingState.setting['player.isEnableAudioOffload'],
+      // 音频卸载会绕过 PCM 音效处理，启用音效时强制关闭
+      isEnableAudioOffload: settingState.setting['player.isEnableAudioOffload'] && !settingState.setting['audioEffect.enable'],
     })
   }
 

@@ -16,6 +16,12 @@
 -keep class org.jaudiotagger.tag.** { *; }
 
 
+# 音效原生模块
+-keep class cn.toside.music.mobile.audiofx.** { *; }
+# RNTP 音频会话总线（由音效引擎引用）
+-keep class com.guichaguri.trackplayer.service.MusicManager$AudioSessionBus { *; }
+
+
 -keep public class com.dylanvann.fastimage.* {*;}
 -keep public class com.dylanvann.fastimage.** {*;}
 -keep public class * implements com.bumptech.glide.module.GlideModule

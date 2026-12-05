@@ -363,6 +363,63 @@ declare global {
        * 是否启用同步
        */
       'sync.enable': boolean
+
+      /**
+       * 音效-总开关
+       */
+      'audioEffect.enable': boolean
+
+      /**
+       * 音效-是否启用均衡器
+       */
+      'audioEffect.eqEnable': boolean
+
+      /**
+       * 音效-均衡器预设
+       */
+      'audioEffect.preset': LH.AudioEffect.Preset
+
+      /**
+       * 音效-前级增益（dB）
+       */
+      'audioEffect.preamp': number
+
+      /**
+       * 音效-10 段均衡器增益（dB）
+       */
+      'audioEffect.band0': number
+      'audioEffect.band1': number
+      'audioEffect.band2': number
+      'audioEffect.band3': number
+      'audioEffect.band4': number
+      'audioEffect.band5': number
+      'audioEffect.band6': number
+      'audioEffect.band7': number
+      'audioEffect.band8': number
+      'audioEffect.band9': number
+
+      /**
+       * 音效-低音增强
+       */
+      'audioEffect.bassEnable': boolean
+      'audioEffect.bassStrength': number
+
+      /**
+       * 音效-环绕声
+       */
+      'audioEffect.virtualizerEnable': boolean
+      'audioEffect.virtualizerStrength': number
+
+      /**
+       * 音效-响度增强（mB）
+       */
+      'audioEffect.loudnessEnable': boolean
+      'audioEffect.loudnessGain': number
+
+      /**
+       * 音效-限幅器
+       */
+      'audioEffect.limiterEnable': boolean
     }
   }
 }

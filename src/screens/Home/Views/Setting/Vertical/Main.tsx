@@ -3,6 +3,7 @@ import { FlatList, type FlatListProps } from 'react-native'
 
 import Basic from '../settings/Basic'
 import Player from '../settings/Player'
+import AudioEffect from '../settings/AudioEffect'
 import LyricDesktop from '../settings/LyricDesktop'
 import Search from '../settings/Search'
 import List from '../settings/List'
@@ -12,7 +13,7 @@ import Other from '../settings/Other'
 import Version from '../settings/Version'
 import About from '../settings/About'
 import { createStyle } from '@/utils/tools'
-import { SETTING_SCREENS, type SettingScreenIds } from '../Main'
+import { getSettingScreens, type SettingScreenIds } from '../Main'
 
 type FlatListType = FlatListProps<SettingScreenIds>
 
@@ -32,6 +33,7 @@ const ListItem = memo(({
 }: { id: SettingScreenIds }) => {
   switch (id) {
     case 'player': return <Player />
+    case 'audio_effect': return <AudioEffect />
     case 'lyric_desktop': return <LyricDesktop />
     case 'search': return <Search />
     case 'list': return <List />
@@ -50,7 +52,7 @@ export default () => {
 
   return (
     <FlatList
-      data={SETTING_SCREENS}
+      data={getSettingScreens()}
       keyboardShouldPersistTaps={'always'}
       renderItem={renderItem}
       keyExtractor={getkey}
