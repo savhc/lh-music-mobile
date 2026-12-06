@@ -42,8 +42,11 @@ public final class AudioEffectEngine {
 
   /** 系统效果器优先级，太低会被其它音效应用抢走控制权 */
   private static final int PRIORITY = 1000;
-  /** 辅助效果数量上限，超过以后部分设备直接让主 EQ 失效 */
-  private static final int MAX_AUX_EFFECTS = 3;
+  /**
+   * 辅助效果数量上限。效果链总容量由 HAL 决定，4 个已经是普通机型的临界值，
+   * 再多会把主 EQ 挤掉，所以宁可拒绝第 5 个也不放开来建。
+   */
+  private static final int MAX_AUX_EFFECTS = 4;
   /** 会话刚建立时 AudioTrack 还没稳定，立刻挂效果容易失败 */
   private static final long SESSION_APPLY_DELAY = 250L;
 
@@ -182,6 +185,7 @@ public final class AudioEffectEngine {
   private final Context context;
   private final HandlerThread workerThread;
   private final Handler handler;
+  private final AudioManager audioManager;
 
   private volatile Config config;
   private volatile Status status = new Status();
@@ -201,6 +205,18 @@ public final class AudioEffectEngine {
   private LoudnessEnhancer loudness;
   private PresetReverb reverb;
 
+  /**
+   * 记录每个效果器是否已经处于 enabled 状态。
+   * 部分 ROM 对已启用的效果再调 setEnabled(true) 会返回错误码，之前会把它当成失败
+   * 直接释放并报错，表现就是低音/环绕时好时坏。
+   */
+  private boolean dynamicsActive = false;
+  private boolean equalizerActive = false;
+  private boolean bassActive = false;
+  private boolean virtualizerActive = false;
+  private boolean loudnessActive = false;
+  private boolean reverbActive = false;
+
   private final Runnable pendingApply = () -> {
     try {
       apply();
@@ -218,6 +234,26 @@ public final class AudioEffectEngine {
     workerThread = new HandlerThread("LxAudioEffect");
     workerThread.start();
     handler = new Handler(workerThread.getLooper());
+    audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
+
+    // 插拔耳机后输出路由变了要重新判断，否则环绕声会一直卡在“扬声器跳过”
+    if (audioManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      try {
+        audioManager.registerAudioDeviceCallback(new AudioManager.AudioDeviceCallback() {
+          @Override
+          public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+            handler.post(pendingApply);
+          }
+
+          @Override
+          public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+            handler.post(pendingApply);
+          }
+        }, handler);
+      } catch (Throwable e) {
+        Log.w(TAG, "监听音频设备变化失败", e);
+      }
+    }
 
     // 播放器可能已经在放歌，先拿一次当前会话，避免等下次切换才生效
     sessionId = MusicManager.AudioSessionBus.getSessionId();
@@ -397,9 +433,13 @@ public final class AudioEffectEngine {
       } catch (Throwable e) {
         Log.e(TAG, "写入高级均衡器参数失败", e);
         append(errors, "高级均衡器失败：" + describe(e));
-        // 参数写坏时链路可能已经异常，直接拆掉避免静音
+        // 参数写坏时链路可能已经异常，直接拆掉避免静音；
+        // 同时标记本会话不再试高级均衡器，下次直接退到系统均衡器，免得反复重建
         releaseEffect(dynamics);
         dynamics = null;
+        dynamicsActive = false;
+        dynamicsDisabled = true;
+        status.dynamicsSupported = false;
         attached = false;
         status.bandCount = 0;
         status.eqMode = EQ_MODE_NONE;
@@ -435,12 +475,21 @@ public final class AudioEffectEngine {
 
   private void applyDynamics() {
     // 先启用再写参数：部分 ROM 在 disabled 状态下会丢掉第一次写入
-    int rc = dynamics.setEnabled(true);
-    if (rc != AudioEffect.SUCCESS) {
-      throw new IllegalStateException("启用失败 rc=" + rc);
+    if (!dynamicsActive) {
+      int rc = dynamics.setEnabled(true);
+      if (rc != AudioEffect.SUCCESS) {
+        throw new IllegalStateException("启用失败 rc=" + rc);
+      }
+      dynamicsActive = true;
     }
-    if (!dynamics.hasControl()) {
-      throw new IllegalStateException("控制权被占用");
+    // 控制权被别的应用抢走只做提示，不能因此拆掉 EQ，否则用户会觉得整个音效都失效了
+    try {
+      if (dynamics.hasControl()) {
+        status.controlLost = false;
+      } else {
+        status.controlLost = true;
+      }
+    } catch (Throwable ignored) {
     }
 
     int bands = status.bandCount;
@@ -455,9 +504,12 @@ public final class AudioEffectEngine {
   }
 
   private void applyEqualizer() {
-    int rc = equalizer.setEnabled(true);
-    if (rc != AudioEffect.SUCCESS) {
-      throw new IllegalStateException("启用失败 rc=" + rc);
+    if (!equalizerActive) {
+      int rc = equalizer.setEnabled(true);
+      if (rc != AudioEffect.SUCCESS) {
+        throw new IllegalStateException("启用失败 rc=" + rc);
+      }
+      equalizerActive = true;
     }
 
     short[] range = equalizer.getBandLevelRange();
@@ -530,12 +582,22 @@ public final class AudioEffectEngine {
   }
 
   private void updateBassBoost(StringBuilder errors, StringBuilder warnings) {
-    boolean use = config.enabled && config.bassEnabled;
-    if (use && bassBoost == null) {
+    boolean want = config.enabled && config.bassEnabled;
+
+    if (!want) {
+      if (bassBoost != null && bassActive) {
+        disableEffect(bassBoost);
+        bassActive = false;
+      }
+      return;
+    }
+
+    if (bassBoost == null) {
       if (!reserveAux(warnings)) return;
       try {
         bassBoost = new BassBoost(PRIORITY, sessionId);
         bassBoost.setEnabled(false);
+        bassActive = false;
       } catch (Throwable e) {
         bassBoost = null;
         auxCount = Math.max(0, auxCount - 1);
@@ -544,22 +606,32 @@ public final class AudioEffectEngine {
         return;
       }
     }
-    if (bassBoost == null) return;
 
     try {
-      if (bassBoost.getStrengthSupported()) {
-        bassBoost.setStrength((short) clamp(config.bassStrength, 0, 1000));
-      }
-      int rc = bassBoost.setEnabled(use);
-      if (use && rc != AudioEffect.SUCCESS) {
+      // 强度范围各机型不同，有的上限只有 100，直接写 500 会抛非法参数
+      bassBoost.setStrength(clampStrength(config.bassStrength, bassBoost.getStrengthRange()));
+    } catch (Throwable e) {
+      Log.w(TAG, "设置低音强度失败: " + describe(e));
+    }
+
+    // 已经开着就不要再 enable 一次，重复启用部分 ROM 会返回错误码，进而被误判成失败
+    if (bassActive) return;
+
+    try {
+      int rc = bassBoost.setEnabled(true);
+      if (rc != AudioEffect.SUCCESS) {
         append(errors, "低音增强启用失败 rc=" + rc);
         releaseEffect(bassBoost);
         bassBoost = null;
+        bassActive = false;
         auxCount = Math.max(0, auxCount - 1);
+        return;
       }
+      bassActive = true;
     } catch (Throwable e) {
       releaseEffect(bassBoost);
       bassBoost = null;
+      bassActive = false;
       auxCount = Math.max(0, auxCount - 1);
       status.bassSupported = false;
       append(errors, "低音增强失败：" + describe(e));
@@ -567,22 +639,35 @@ public final class AudioEffectEngine {
   }
 
   private void updateVirtualizer(StringBuilder errors, StringBuilder warnings) {
-    boolean use = config.enabled && config.virtualizerEnabled;
-    // 虚拟环绕依赖双声道输出，扬声器上启用后不少 ROM 会直接把整条输出弄成静音，
-    // 这里只在耳机/蓝牙/USB 输出时才动它
-    if (use && !isHeadsetOutput()) {
-      try {
-        if (virtualizer != null) virtualizer.setEnabled(false);
-      } catch (Throwable ignored) {
+    boolean want = config.enabled && config.virtualizerEnabled;
+
+    // 虚拟环绕依赖双声道输出，扬声器上启用后不少 ROM 会直接把整条输出弄成静音。
+    // 这里直接释放并归还名额，只 disable 会一直占着效果链
+    if (want && !isHeadsetOutput()) {
+      if (virtualizer != null) {
+        releaseEffect(virtualizer);
+        virtualizer = null;
+        virtualizerActive = false;
+        auxCount = Math.max(0, auxCount - 1);
       }
       append(warnings, "环绕声需要耳机输出，当前为扬声器，已跳过");
       return;
     }
-    if (use && virtualizer == null) {
+
+    if (!want) {
+      if (virtualizer != null && virtualizerActive) {
+        disableEffect(virtualizer);
+        virtualizerActive = false;
+      }
+      return;
+    }
+
+    if (virtualizer == null) {
       if (!reserveAux(warnings)) return;
       try {
         virtualizer = new Virtualizer(PRIORITY, sessionId);
         virtualizer.setEnabled(false);
+        virtualizerActive = false;
       } catch (Throwable e) {
         virtualizer = null;
         auxCount = Math.max(0, auxCount - 1);
@@ -591,22 +676,30 @@ public final class AudioEffectEngine {
         return;
       }
     }
-    if (virtualizer == null) return;
 
     try {
-      if (virtualizer.getStrengthSupported()) {
-        virtualizer.setStrength((short) clamp(config.virtualizerStrength, 0, 1000));
-      }
-      int rc = virtualizer.setEnabled(use);
-      if (use && rc != AudioEffect.SUCCESS) {
+      virtualizer.setStrength(clampStrength(config.virtualizerStrength, virtualizer.getStrengthRange()));
+    } catch (Throwable e) {
+      Log.w(TAG, "设置环绕强度失败: " + describe(e));
+    }
+
+    if (virtualizerActive) return;
+
+    try {
+      int rc = virtualizer.setEnabled(true);
+      if (rc != AudioEffect.SUCCESS) {
         append(errors, "环绕声启用失败 rc=" + rc);
         releaseEffect(virtualizer);
         virtualizer = null;
+        virtualizerActive = false;
         auxCount = Math.max(0, auxCount - 1);
+        return;
       }
+      virtualizerActive = true;
     } catch (Throwable e) {
       releaseEffect(virtualizer);
       virtualizer = null;
+      virtualizerActive = false;
       auxCount = Math.max(0, auxCount - 1);
       status.virtualizerSupported = false;
       append(errors, "环绕声失败：" + describe(e));
@@ -614,12 +707,22 @@ public final class AudioEffectEngine {
   }
 
   private void updateLoudness(StringBuilder errors, StringBuilder warnings) {
-    boolean use = config.enabled && config.loudnessEnabled;
-    if (use && loudness == null) {
+    boolean want = config.enabled && config.loudnessEnabled;
+
+    if (!want) {
+      if (loudness != null && loudnessActive) {
+        disableEffect(loudness);
+        loudnessActive = false;
+      }
+      return;
+    }
+
+    if (loudness == null) {
       if (!reserveAux(warnings)) return;
       try {
         loudness = new LoudnessEnhancer(sessionId);
         loudness.setEnabled(false);
+        loudnessActive = false;
       } catch (Throwable e) {
         loudness = null;
         auxCount = Math.max(0, auxCount - 1);
@@ -628,20 +731,30 @@ public final class AudioEffectEngine {
         return;
       }
     }
-    if (loudness == null) return;
 
     try {
-      if (use) loudness.setTargetGain((int) clamp(config.loudnessGainMb, 0, 1500));
-      int rc = loudness.setEnabled(use);
-      if (use && rc != AudioEffect.SUCCESS) {
+      loudness.setTargetGain((int) clamp(config.loudnessGainMb, 0, 1500));
+    } catch (Throwable e) {
+      Log.w(TAG, "设置响度增益失败: " + describe(e));
+    }
+
+    if (loudnessActive) return;
+
+    try {
+      int rc = loudness.setEnabled(true);
+      if (rc != AudioEffect.SUCCESS) {
         append(errors, "响度增强启用失败 rc=" + rc);
         releaseEffect(loudness);
         loudness = null;
+        loudnessActive = false;
         auxCount = Math.max(0, auxCount - 1);
+        return;
       }
+      loudnessActive = true;
     } catch (Throwable e) {
       releaseEffect(loudness);
       loudness = null;
+      loudnessActive = false;
       auxCount = Math.max(0, auxCount - 1);
       status.loudnessSupported = false;
       append(errors, "响度增强失败：" + describe(e));
@@ -649,12 +762,22 @@ public final class AudioEffectEngine {
   }
 
   private void updateReverb(StringBuilder errors, StringBuilder warnings) {
-    boolean use = config.enabled && config.reverbEnabled && config.reverbPreset > 0;
-    if (use && reverb == null) {
+    boolean want = config.enabled && config.reverbEnabled && config.reverbPreset > 0;
+
+    if (!want) {
+      if (reverb != null && reverbActive) {
+        disableEffect(reverb);
+        reverbActive = false;
+      }
+      return;
+    }
+
+    if (reverb == null) {
       if (!reserveAux(warnings)) return;
       try {
         reverb = new PresetReverb(PRIORITY, sessionId);
         reverb.setEnabled(false);
+        reverbActive = false;
       } catch (Throwable e) {
         reverb = null;
         auxCount = Math.max(0, auxCount - 1);
@@ -663,20 +786,30 @@ public final class AudioEffectEngine {
         return;
       }
     }
-    if (reverb == null) return;
 
     try {
-      if (use) reverb.setPreset((short) clamp(config.reverbPreset, 1, 6));
-      int rc = reverb.setEnabled(use);
-      if (use && rc != AudioEffect.SUCCESS) {
+      reverb.setPreset((short) clamp(config.reverbPreset, 1, 6));
+    } catch (Throwable e) {
+      Log.w(TAG, "设置混响预设失败: " + describe(e));
+    }
+
+    if (reverbActive) return;
+
+    try {
+      int rc = reverb.setEnabled(true);
+      if (rc != AudioEffect.SUCCESS) {
         append(errors, "混响启用失败 rc=" + rc);
         releaseEffect(reverb);
         reverb = null;
+        reverbActive = false;
         auxCount = Math.max(0, auxCount - 1);
+        return;
       }
+      reverbActive = true;
     } catch (Throwable e) {
       releaseEffect(reverb);
       reverb = null;
+      reverbActive = false;
       auxCount = Math.max(0, auxCount - 1);
       status.reverbSupported = false;
       append(errors, "混响失败：" + describe(e));
@@ -691,6 +824,12 @@ public final class AudioEffectEngine {
     attached = false;
     attachedSessionId = 0;
     auxCount = 0;
+    dynamicsActive = false;
+    equalizerActive = false;
+    bassActive = false;
+    virtualizerActive = false;
+    loudnessActive = false;
+    reverbActive = false;
 
     disableEffect(dynamics);
     disableEffect(equalizer);
@@ -771,7 +910,7 @@ public final class AudioEffectEngine {
   private boolean isHeadsetOutput() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
     try {
-      AudioManager manager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+      AudioManager manager = audioManager;
       if (manager == null) return true;
       for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
         switch (device.getType()) {
@@ -793,6 +932,20 @@ public final class AudioEffectEngine {
       return true;
     }
     return false;
+  }
+
+  /**
+   * 强度范围每个机型都可能不同（有的上限 100，有的 1000），
+   * 直接用固定 0-1000 会抛非法参数，必须按设备返回的区间收敛
+   */
+  private static short clampStrength(int value, short[] range) {
+    int min = range != null && range.length > 1 ? range[0] : 0;
+    int max = range != null && range.length > 1 ? range[1] : 1000;
+    if (max <= min) return (short) clamp(value, 0, 1000);
+    // 界面上的强度按 0-1000 语义给，设备区间不是 1000 时按比例映射，
+    // 直接 clamp 会把 500 变成 100（满强度），听起来就是低音糊成一团
+    float ratio = clamp(value, 0, 1000) / 1000f;
+    return (short) (min + (max - min) * ratio);
   }
 
   private static float clamp(float value, float min, float max) {
