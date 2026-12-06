@@ -10,7 +10,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { state as userApiState } from '@/store/userApi'
 import { onClipboardChanged, startClipboardWatch, stopClipboardWatch } from '@/utils/nativeModules/clipboard'
-import { grantClipboardAccess, hasShizukuPermission, isShizukuAvailable, requestShizukuPermission } from '@/utils/nativeModules/shizuku'
+import { grantClipboardAccess, hasShizukuPermission, isShizukuAvailable, isShizukuInstalled, requestShizukuPermission } from '@/utils/nativeModules/shizuku'
 import { log } from '@/utils/log'
 import { extractScriptUrls, handleImportScripts } from './action'
 
@@ -123,7 +123,13 @@ export default forwardRef<ScriptImportClipboardType, {}>((props, ref) => {
     setPreparing(true)
     try {
       if (!await isShizukuAvailable()) {
-        toast(t('user_api_clipboard_shizuku_unavailable'), 'long')
+        // 装了但服务没启动时 binder 收不到，提示要和“没装”分开，否则用户会以为识别错了
+        toast(
+          await isShizukuInstalled()
+            ? t('user_api_clipboard_shizuku_not_running')
+            : t('user_api_clipboard_shizuku_unavailable'),
+          'long',
+        )
         return
       }
       let granted = await hasShizukuPermission()

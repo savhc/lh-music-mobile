@@ -39,6 +39,8 @@ public class LhShizukuProvider extends ContentProvider {
   public Bundle call(String method, String arg, Bundle extras) {
     if (extras == null || !METHOD_SEND_BINDER.equals(method)) return null;
     try {
+      // 已经有活的 binder 就不重复接管，避免服务端多次推送时把连接状态打乱
+      if (Shizuku.pingBinder()) return new Bundle();
       extras.setClassLoader(BinderContainer.class.getClassLoader());
       BinderContainer container = extras.getParcelable(EXTRA_BINDER);
       IBinder binder = container == null ? null : container.getBinder();

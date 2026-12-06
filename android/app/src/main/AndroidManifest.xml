@@ -34,6 +34,13 @@
       android:allowBackup="false"
       android:theme="@style/AppTheme"
       tools:targetApi="n">
+
+      <!-- Shizuku v13 靠这个标记判断客户端支持新协议；它本来由 dev.rikka.shizuku:provider
+           的 manifest 合并进来，这里自实现 provider 后必须手写，否则服务端不会推送 binder -->
+      <meta-data
+        android:name="moe.shizuku.client.V3_SUPPORT"
+        android:value="true" />
+
       <activity
         android:name=".MainActivity"
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
