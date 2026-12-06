@@ -1,6 +1,9 @@
 package cn.toside.music.mobile.audiofx;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -225,6 +228,14 @@ public final class AudioEffectEngine {
     }
   };
 
+  /** 耳机插拔/输出切换后重新应用，避免环绕声卡在扬声器分支 */
+  private final BroadcastReceiver routeReceiver = new BroadcastReceiver() {
+    @Override
+    public void onReceive(Context receiverContext, Intent intent) {
+      handler.post(pendingApply);
+    }
+  };
+
   private final MusicManager.AudioSessionBus.Listener sessionListener;
 
   private AudioEffectEngine(Context context) {
@@ -236,23 +247,19 @@ public final class AudioEffectEngine {
     handler = new Handler(workerThread.getLooper());
     audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
 
-    // 插拔耳机后输出路由变了要重新判断，否则环绕声会一直卡在“扬声器跳过”
-    if (audioManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      try {
-        audioManager.registerAudioDeviceCallback(new AudioManager.AudioDeviceCallback() {
-          @Override
-          public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
-            handler.post(pendingApply);
-          }
-
-          @Override
-          public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
-            handler.post(pendingApply);
-          }
-        }, handler);
-      } catch (Throwable e) {
-        Log.w(TAG, "监听音频设备变化失败", e);
+    // 插拔耳机后输出路由变了要重新判断，否则环绕声会一直卡在“扬声器跳过”。
+    // 这里用系统广播而不是 AudioDeviceCallback：后者在部分 SDK 的 stub 里拿不到
+    try {
+      IntentFilter filter = new IntentFilter();
+      filter.addAction(Intent.ACTION_HEADSET_PLUG);
+      filter.addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        this.context.registerReceiver(routeReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+      } else {
+        this.context.registerReceiver(routeReceiver, filter);
       }
+    } catch (Throwable e) {
+      Log.w(TAG, "监听音频设备变化失败", e);
     }
 
     // 播放器可能已经在放歌，先拿一次当前会话，避免等下次切换才生效
@@ -608,8 +615,7 @@ public final class AudioEffectEngine {
     }
 
     try {
-      // 强度范围各机型不同，有的上限只有 100，直接写 500 会抛非法参数
-      bassBoost.setStrength(clampStrength(config.bassStrength, bassBoost.getStrengthRange()));
+      bassBoost.setStrength(clampStrength(config.bassStrength));
     } catch (Throwable e) {
       Log.w(TAG, "设置低音强度失败: " + describe(e));
     }
@@ -678,7 +684,7 @@ public final class AudioEffectEngine {
     }
 
     try {
-      virtualizer.setStrength(clampStrength(config.virtualizerStrength, virtualizer.getStrengthRange()));
+      virtualizer.setStrength(clampStrength(config.virtualizerStrength));
     } catch (Throwable e) {
       Log.w(TAG, "设置环绕强度失败: " + describe(e));
     }
@@ -934,18 +940,9 @@ public final class AudioEffectEngine {
     return false;
   }
 
-  /**
-   * 强度范围每个机型都可能不同（有的上限 100，有的 1000），
-   * 直接用固定 0-1000 会抛非法参数，必须按设备返回的区间收敛
-   */
-  private static short clampStrength(int value, short[] range) {
-    int min = range != null && range.length > 1 ? range[0] : 0;
-    int max = range != null && range.length > 1 ? range[1] : 1000;
-    if (max <= min) return (short) clamp(value, 0, 1000);
-    // 界面上的强度按 0-1000 语义给，设备区间不是 1000 时按比例映射，
-    // 直接 clamp 会把 500 变成 100（满强度），听起来就是低音糊成一团
-    float ratio = clamp(value, 0, 1000) / 1000f;
-    return (short) (min + (max - min) * ratio);
+  /** BassBoost/Virtualizer 的强度接口只有 0-1000 这一种量纲，超出范围直接收敛 */
+  private static short clampStrength(int value) {
+    return (short) clamp(value, 0, 1000);
   }
 
   private static float clamp(float value, float min, float max) {
