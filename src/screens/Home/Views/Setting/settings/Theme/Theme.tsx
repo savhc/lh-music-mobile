@@ -12,7 +12,7 @@ import { createStyle } from '@/utils/tools'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { Icon } from '@/components/common/Icon'
 import ImageBackground from '@/components/common/ImageBackground'
-import { resolveThemeImagePath } from '@/theme/themes/runtime'
+import { resolveThemeImagePath, toImageUri } from '@/theme/themes/runtime'
 import defaultSetting from '@/config/defaultSetting'
 import ThemeEditor, { type ThemeEditorType } from './ThemeEditor'
 
@@ -137,7 +137,7 @@ export default memo(() => {
               return <ThemeItem
                 key={id}
                 color={config.themeColors['c-theme']}
-                image={bgImage ? { uri: resolveThemeImagePath(bgImage) } : undefined}
+                image={bgImage ? { uri: toImageUri(resolveThemeImagePath(bgImage)) } : undefined}
                 showAll
                 id={id}
                 name={name}

@@ -3,9 +3,8 @@ import { getUserTheme, saveUserTheme } from '@/utils/data'
 import themes from '@/theme/themes/themes'
 import settingState from '@/store/setting/state'
 import themeState from '@/store/theme/state'
-import { isUrl } from '@/utils'
 import { privateStorageDirectoryPath } from '@/utils/fs'
-import { createThemeColors, resolveThemeImagePath, toThemeImageName } from './runtime'
+import { createThemeColors, resolveThemeImagePath, toImageUri, toThemeImageName } from './runtime'
 import { withAlpha } from './colorSpace'
 import { type ImageSourcePropType } from 'react-native'
 
@@ -57,7 +56,7 @@ export const buildActiveThemeColors = (theme: LH.Theme): LH.ActiveTheme => {
   if (theme.isCustom) {
     const raw = extInfo['bg-image']
     if (raw && !hideBgImage) {
-      bgImg = isUrl(raw) ? { uri: raw } : { uri: resolveThemeImagePath(toThemeImageName(raw)) }
+      bgImg = { uri: toImageUri(resolveThemeImagePath(toThemeImageName(raw))) }
     }
   } else if (extInfo['bg-image'] && !hideBgImage) {
     bgImg = BG_IMAGES[extInfo['bg-image'] as keyof typeof BG_IMAGES]

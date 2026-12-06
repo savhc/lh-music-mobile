@@ -113,6 +113,15 @@ export const toThemeImageName = (bgImage: string) => {
 }
 
 /**
+ * RN 的 Image 只认带 scheme 的路径，裸绝对路径（/data/...）会静默加载失败，
+ * 这也是主题背景图一直显示不出来的原因
+ */
+export const toImageUri = (path: string) => {
+  if (!path) return ''
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(path) ? path : `file://${path}`
+}
+
+/**
  * 把选中的图片搬进主题目录，move 会消耗临时文件，正好省掉清理
  * @returns 保存在主题目录下的文件名
  */
