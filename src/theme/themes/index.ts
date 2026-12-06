@@ -5,7 +5,7 @@ import settingState from '@/store/setting/state'
 import themeState from '@/store/theme/state'
 import { privateStorageDirectoryPath } from '@/utils/fs'
 import { createThemeColors, resolveThemeImagePath, toImageUri, toThemeImageName } from './runtime'
-import { withAlpha } from './colorSpace'
+import { parseColor, withAlpha } from './colorSpace'
 import { type ImageSourcePropType } from 'react-native'
 
 export const BG_IMAGES = {
@@ -105,8 +105,10 @@ export const buildActiveThemeColors = (theme: LH.Theme): LH.ActiveTheme => {
   } as unknown as LH.ActiveTheme
 
   if (bgImg) {
-    // 主界面背景色不透明会把底下的背景图整个盖住，这里兜底压到半透明
-    active['c-main-background'] = withAlpha(active['c-main-background'], 0.88)
+    // 主界面背景色不透明会把底下的背景图整个盖住。0.88 只透出 12%，图基本还是看不见，
+    // 这里压到 0.58，既能让背景图明显，又不至于压不住文字
+    const main = parseColor(active['c-main-background'])
+    if (!main || main.a >= 0.9) active['c-main-background'] = withAlpha(active['c-main-background'], 0.58)
   }
 
   if (isOled) {

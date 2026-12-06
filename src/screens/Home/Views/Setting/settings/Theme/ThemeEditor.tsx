@@ -227,6 +227,7 @@ export default forwardRef<ThemeEditorType, ThemeEditorProps>(({ onSaved, onRemov
               <ColorRow label={t('theme_editor_badge_tertiary')} value={form.badgeTertiary} onPress={() => { openPicker('badgeTertiary') }} />
 
               <Text size={12} style={styles.sectionTitle}>{t('theme_editor_bg_image')}</Text>
+              <Text size={11} color={theme['c-500']} style={styles.sectionTip}>{t('theme_editor_bg_image_tip')}</Text>
               {previewUrl
                 ? <View style={styles.previewRow}>
                     <Image url={previewUrl} style={styles.bgPreview} />
@@ -286,6 +287,9 @@ const styles = createStyle({
   },
   sectionTitle: {
     marginTop: 12,
+    marginBottom: 8,
+  },
+  sectionTip: {
     marginBottom: 8,
   },
   grid: {

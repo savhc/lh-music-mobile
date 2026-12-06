@@ -73,7 +73,8 @@ export default ({ children }: Props) => {
   return (
     <>
       <SizeView />
-      {pic ? picComponent : themeComponent}
+      {/* 主题自带背景图时优先显示主题图，否则开了动态背景会把主题图整个顶掉 */}
+      {pic && !theme['bg-image'] ? picComponent : themeComponent}
     </>
   )
 }

@@ -544,6 +544,7 @@
   "theme_editor_bg_image": "Background image",
   "theme_editor_bg_image_clear": "Remove image",
   "theme_editor_bg_image_local": "Pick from gallery",
+  "theme_editor_bg_image_tip": "With a background image set, the main background color turns semi-transparent so the image shows through",
   "theme_editor_bg_image_url": "Or paste an image URL https://...",
   "theme_editor_color_title": "Pick a color",
   "theme_editor_dark": "Dark theme",
