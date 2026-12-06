@@ -2,6 +2,8 @@ package cn.toside.music.mobile.audiofx;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.DynamicsProcessing;
@@ -566,6 +568,16 @@ public final class AudioEffectEngine {
 
   private void updateVirtualizer(StringBuilder errors, StringBuilder warnings) {
     boolean use = config.enabled && config.virtualizerEnabled;
+    // 虚拟环绕依赖双声道输出，扬声器上启用后不少 ROM 会直接把整条输出弄成静音，
+    // 这里只在耳机/蓝牙/USB 输出时才动它
+    if (use && !isHeadsetOutput()) {
+      try {
+        if (virtualizer != null) virtualizer.setEnabled(false);
+      } catch (Throwable ignored) {
+      }
+      append(warnings, "环绕声需要耳机输出，当前为扬声器，已跳过");
+      return;
+    }
     if (use && virtualizer == null) {
       if (!reserveAux(warnings)) return;
       try {
@@ -753,6 +765,34 @@ public final class AudioEffectEngine {
   private static void append(StringBuilder builder, String text) {
     if (builder.length() > 0) builder.append("；");
     builder.append(text);
+  }
+
+  /** 当前输出是否走耳机/蓝牙/USB，扬声器下不适合开虚拟环绕 */
+  private boolean isHeadsetOutput() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+    try {
+      AudioManager manager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+      if (manager == null) return true;
+      for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+        switch (device.getType()) {
+          case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+          case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+          case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+          case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+          case AudioDeviceInfo.TYPE_USB_DEVICE:
+          case AudioDeviceInfo.TYPE_USB_ACCESSORY:
+          case AudioDeviceInfo.TYPE_USB_HEADSET:
+            return true;
+          default:
+            break;
+        }
+      }
+    } catch (Throwable e) {
+      Log.w(TAG, "读取音频输出设备失败", e);
+      // 判断不出来就不拦，交给 setEnabled 的返回码兜底
+      return true;
+    }
+    return false;
   }
 
   private static float clamp(float value, float min, float max) {
